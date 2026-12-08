@@ -853,8 +853,17 @@ class TwentyCRMServer {
   //   - `phone` (string or composite) → `phones` (composite object)
   //   - `companyId` → `companyId` (kept as-is; REST accepts this for linking)
   _personPayload(data) {
-    const { phone, ...rest } = data;
+    // Twenty stores name, email and LinkedIn as composite fields. The tool schema takes them flat,
+    // so map them here. Without this, Twenty rejects the request ("person doesn't have any firstName field").
+    const { phone, firstName, lastName, email, linkedinUrl, ...rest } = data;
     const payload = { ...rest };
+    if (firstName !== undefined || lastName !== undefined) {
+      payload.name = { ...(rest.name || {}) };
+      if (firstName !== undefined) payload.name.firstName = firstName;
+      if (lastName !== undefined) payload.name.lastName = lastName;
+    }
+    if (email !== undefined) payload.emails = { ...(rest.emails || {}), primaryEmail: email };
+    if (linkedinUrl !== undefined) payload.linkedinLink = { ...(rest.linkedinLink || {}), primaryLinkUrl: linkedinUrl };
     const normalized = normalizePhone(phone, this.defaultCountryCode);
     if (normalized !== undefined) {
       payload.phones = normalized;
